@@ -1,0 +1,1013 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Tony 老師 - 穴位導航查詢系統</title>
+    
+    <!-- Tailwind CSS (CDN) -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    
+    <!-- Google Fonts: Noto Sans TC -->
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@300;400;500;700&display=swap" rel="stylesheet">
+    
+    <!-- Font Awesome for Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+
+    <!-- Configuration for Tailwind -->
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Noto Sans TC', 'sans-serif'],
+                    },
+                    colors: {
+                        primary: '#2A9D8F', // 醫療綠
+                        secondary: '#264653', // 深青
+                        accent: '#E9C46A', // 溫暖黃
+                        danger: '#E76F51', // 警示紅
+                        light: '#F8F9FA',
+                    }
+                }
+            }
+        }
+    </script>
+
+    <style>
+        body {
+            font-family: 'Noto Sans TC', sans-serif;
+            background-color: #f3f4f6;
+            -webkit-tap-highlight-color: transparent;
+        }
+        .fade-in {
+            animation: fadeIn 0.3s ease-in-out;
+        }
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        /* Hide scrollbar for category list */
+        .hide-scroll::-webkit-scrollbar {
+            display: none;
+        }
+        .hide-scroll {
+            -ms-overflow-style: none;
+            scrollbar-width: none;
+        }
+        /* AI Typing Effect Cursor */
+        .typing-cursor::after {
+            content: '|';
+            animation: blink 1s step-start infinite;
+        }
+        @keyframes blink {
+            50% { opacity: 0; }
+        }
+    </style>
+</head>
+<body class="text-gray-800 min-h-screen flex flex-col">
+
+    <!-- 1. API Key Input Section (Top Bar) -->
+    <div class="bg-secondary text-white p-3 shadow-md z-50 relative">
+        <div class="max-w-md mx-auto flex justify-between items-center">
+            <div class="text-sm font-medium flex items-center gap-2">
+                <i class="fa-solid fa-key text-accent"></i>
+                <span id="apiKeyStatus">未設定 API Key</span>
+            </div>
+            <button onclick="toggleApiKeyPanel()" class="text-xs bg-white/20 px-3 py-1 rounded hover:bg-white/30 transition">
+                設定
+            </button>
+        </div>
+        <!-- Collapsible Panel -->
+        <div id="apiKeyPanel" class="hidden max-w-md mx-auto mt-3 border-t border-white/20 pt-3">
+            <p class="text-xs text-gray-300 mb-2">請輸入 Google Gemini API Key 以啟用 AI 語意搜尋與生活建議功能 (支援 Gemini 2.5 Flash)</p>
+            <div class="flex gap-2">
+                <input type="password" id="apiKeyInput" placeholder="貼上您的 API Key" class="flex-1 px-3 py-2 rounded text-gray-800 text-sm focus:outline-none focus:ring-2 focus:ring-accent">
+                <button onclick="saveApiKey()" class="bg-accent text-secondary font-bold px-4 py-2 rounded text-sm hover:bg-yellow-500">
+                    儲存
+                </button>
+            </div>
+            <div class="mt-2 text-xs text-gray-400">
+                <a href="https://aistudio.google.com/app/apikey" target="_blank" class="underline hover:text-white">沒有 Key? 點此免費獲取</a>
+            </div>
+        </div>
+    </div>
+
+    <!-- 2. Header & Branding -->
+    <header class="bg-white shadow-sm pt-4 pb-2 px-4">
+        <div class="max-w-md mx-auto flex justify-between items-center">
+            <div onclick="navigateTo('home')" class="cursor-pointer">
+                <h1 class="text-xl font-bold text-secondary tracking-wide">穴位導航查詢系統 <span class="text-xs font-normal text-primary">v2.0</span></h1>
+                <p class="text-xs text-gray-500">Tony 老師監製 · 安全第一</p>
+            </div>
+            <div onclick="navigateTo('profile')" class="cursor-pointer w-10 h-10 rounded-full overflow-hidden border-2 border-primary">
+                <img src="https://i.postimg.cc/Gh8Zt7SX/S_56844323.jpg" alt="Tony老師" class="w-full h-full object-cover">
+            </div>
+        </div>
+    </header>
+
+    <!-- 3. Main Content Container -->
+    <main id="app" class="flex-1 max-w-md mx-auto w-full p-4 relative">
+        <!-- Content injected by JS -->
+    </main>
+
+    <!-- 4. Footer Navigation -->
+    <nav class="bg-white border-t border-gray-200 w-full mt-auto z-40">
+        <div class="max-w-md mx-auto flex justify-around py-4 text-gray-400">
+            <button onclick="navigateTo('home')" class="flex flex-col items-center gap-1 hover:text-primary active-nav" id="nav-home">
+                <i class="fa-solid fa-magnifying-glass text-xl"></i>
+                <span class="text-[10px]">查症狀</span>
+            </button>
+            <button onclick="navigateTo('favorites')" class="flex flex-col items-center gap-1 hover:text-primary" id="nav-favorites">
+                <i class="fa-regular fa-heart text-xl"></i>
+                <span class="text-[10px]">收藏</span>
+            </button>
+            <button onclick="navigateTo('profile')" class="flex flex-col items-center gap-1 hover:text-primary" id="nav-profile">
+                <i class="fa-regular fa-user text-xl"></i>
+                <span class="text-[10px]">專家</span>
+            </button>
+        </div>
+    </nav>
+
+    <!-- Disclaimer Modal -->
+    <div id="disclaimerModal" class="fixed inset-0 bg-black/60 z-[60] flex items-center justify-center px-4 backdrop-blur-sm">
+        <div class="bg-white rounded-2xl p-6 max-w-sm w-full shadow-2xl fade-in">
+            <div class="text-center mb-4 text-danger">
+                <i class="fa-solid fa-triangle-exclamation text-4xl"></i>
+            </div>
+            <h2 class="text-lg font-bold text-center mb-2">重要安全聲明</h2>
+            <p class="text-sm text-gray-600 mb-4 leading-relaxed">
+                本應用程式僅供「自我照護參考」，<span class="font-bold text-danger">絕非醫療診斷工具</span>。
+                <br><br>
+                若您有持續劇痛、外傷、骨折疑慮或不明原因發燒，請立即就醫。孕婦與重大疾病患者請遵照醫師指示。
+            </p>
+            <div class="flex items-center gap-2 mb-4">
+                <input type="checkbox" id="agreeCheck" class="w-4 h-4 accent-primary">
+                <label for="agreeCheck" class="text-xs text-gray-500">我已閱讀並同意，本系統不提供醫療建議。</label>
+            </div>
+            <button id="startBtn" disabled onclick="closeDisclaimer()" class="w-full bg-gray-300 text-white font-bold py-3 rounded-xl transition disabled:cursor-not-allowed">
+                開始使用
+            </button>
+        </div>
+    </div>
+
+    <!-- Loading Overlay -->
+    <div id="loadingOverlay" class="hidden fixed inset-0 bg-white/80 z-50 flex flex-col items-center justify-center backdrop-blur-sm">
+        <div class="animate-spin rounded-full h-12 w-12 border-b-2 border-primary mb-3"></div>
+        <p class="text-sm text-secondary font-medium animate-pulse">AI (Gemini 2.5) 正在思考中...</p>
+    </div>
+
+    <!-- Javascript Logic -->
+    <script>
+        // --- 1. DATA MODEL (Mock Database) ---
+        const CATEGORY_ORDER = [
+            "頭部與感官",
+            "肩頸與上肢",
+            "背部、腰部與脊椎",
+            "腸胃與消化",
+            "睡眠與精神狀態",
+            "下肢與循環",
+            "女性常見不適",
+            "其他常見不適",
+            "高風險輔助 (僅供舒緩)"
+        ];
+
+        const DB = {
+            symptoms: [
+                // 1️⃣ 頭部與感官
+                { id: "S101", name: "頭痛、偏頭痛", aliases: ["頭很痛", "偏頭痛", "太陽穴痛", "頭漲"], category: "頭部與感官", summary: "頭部單側或雙側疼痛，常伴隨緊繃感。", red_flags: ["雷擊般劇痛", "伴隨視力模糊"] },
+                { id: "S102", name: "頭暈", aliases: ["暈眩", "頭重腳輕", "天旋地轉"], category: "頭部與感官", summary: "感覺周圍在旋轉或站立不穩。", red_flags: ["伴隨言語不清或肢體無力"] },
+                { id: "S103", name: "眼睛疲勞、眼乾", aliases: ["眼壓高", "眼睛酸", "乾眼"], category: "頭部與感官", summary: "長時間用眼導致的乾澀與酸澀。", red_flags: ["視力突然劇降", "劇烈眼痛"] },
+                { id: "S104", name: "鼻塞、鼻子不適", aliases: ["流鼻水", "過敏", "打噴嚏"], category: "頭部與感官", summary: "呼吸道不暢通或過敏反應。", red_flags: ["單側長期流膿鼻涕"] },
+                { id: "S105", name: "耳鳴、耳悶", aliases: ["耳朵有聲音", "聽不清楚"], category: "頭部與感官", summary: "耳內出現嗡嗡聲或塞住感。", red_flags: ["突發性聽力喪失"] },
+
+                // 2️⃣ 肩頸與上肢
+                { id: "S201", name: "肩頸痠痛、僵硬", aliases: ["肩膀硬", "脖子緊", "肩頸痛"], category: "肩頸與上肢", summary: "長時間姿勢不良導致的肌肉緊繃。", red_flags: ["伴隨手部麻木無力"] },
+                { id: "S202", name: "落枕", aliases: ["脖子轉不動", "睡覺落枕"], category: "肩頸與上肢", summary: "頸部肌肉急性痙攣，轉動受限。", red_flags: ["伴隨發燒或劇烈頭痛"] },
+                { id: "S203", name: "手臂痠麻", aliases: ["手麻", "手沒力"], category: "肩頸與上肢", summary: "神經壓迫或血液循環不良。", red_flags: ["持續性麻木無法緩解"] },
+                { id: "S204", name: "手腕不適（滑鼠手）", aliases: ["媽媽手", "腕隧道"], category: "肩頸與上肢", summary: "過度使用手腕導致的疼痛。", red_flags: ["手掌肌肉萎縮"] },
+                { id: "S205", name: "肩背緊繃", aliases: ["膏肓痛", "背很緊"], category: "肩頸與上肢", summary: "肩胛骨周圍的深層痠痛。", red_flags: ["胸痛輻射至背部"] },
+
+                // 3️⃣ 背部、腰部與脊椎
+                { id: "S301", name: "腰痠", aliases: ["腰痛", "腰很酸"], category: "背部、腰部與脊椎", summary: "腰部肌肉疲勞或支撐力不足。", red_flags: ["夜間疼痛加劇", "伴隨發燒"] },
+                { id: "S302", name: "下背緊繃", aliases: ["腰挺不直", "下背痛"], category: "背部、腰部與脊椎", summary: "久坐後下背部僵硬不適。", red_flags: ["大小便失禁"] },
+                { id: "S303", name: "久站久坐不適", aliases: ["坐不住", "站很久"], category: "背部、腰部與脊椎", summary: "維持同一姿勢過久導致的不適。", red_flags: ["腿部嚴重無力"] },
+
+                // 4️⃣ 腸胃與消化
+                { id: "S401", name: "胃脹氣", aliases: ["肚子脹", "吃太飽"], category: "腸胃與消化", summary: "腹部氣體堆積，鼓脹不適。", red_flags: ["嘔吐物含血", "黑便"] },
+                { id: "S402", name: "消化不良", aliases: ["胃堵堵", "沒胃口"], category: "腸胃與消化", summary: "食物滯留感，食慾不振。", red_flags: ["體重不明減輕"] },
+                { id: "S403", name: "胃悶、胃不舒服", aliases: ["胃痛", "胃酸"], category: "腸胃與消化", summary: "上腹部悶痛或灼熱感。", red_flags: ["吞嚥困難"] },
+                { id: "S404", name: "便秘", aliases: ["大便硬", "排便不順"], category: "腸胃與消化", summary: "排便困難或頻率減少。", red_flags: ["大便形狀變細"] },
+                { id: "S405", name: "腹瀉（僅限舒緩）", aliases: ["拉肚子", "腸胃炎"], category: "腸胃與消化", summary: "大便次數增加且稀薄。", red_flags: ["脫水嚴重", "血便"] },
+
+                // 5️⃣ 睡眠與精神狀態
+                { id: "S501", name: "失眠", aliases: ["睡不著", "數羊"], category: "睡眠與精神狀態", summary: "入睡困難或睡眠品質差。", red_flags: ["嚴重呼吸中止症"] },
+                { id: "S502", name: "淺眠、易醒", aliases: ["一直醒", "多夢"], category: "睡眠與精神狀態", summary: "睡眠深度不足，容易被驚醒。", red_flags: ["情緒極度低落"] },
+                { id: "S503", name: "壓力大、緊繃", aliases: ["很煩", "壓力山大"], category: "睡眠與精神狀態", summary: "心理壓力導致的身體緊繃。", red_flags: ["出現自傷念頭"] },
+                { id: "S504", name: "焦慮感", aliases: ["心慌", "緊張"], category: "睡眠與精神狀態", summary: "莫名的擔憂或恐慌感。", red_flags: ["過度換氣"] },
+                { id: "S505", name: "精神疲勞", aliases: ["很累", "沒精神"], category: "睡眠與精神狀態", summary: "休息後仍感到倦怠。", red_flags: ["嗜睡無法喚醒"] },
+
+                // 6️⃣ 下肢與循環
+                { id: "S601", name: "膝蓋不適", aliases: ["膝蓋痛", "腳無力"], category: "下肢與循環", summary: "膝關節周圍痠軟或疼痛。", red_flags: ["關節紅腫發熱"] },
+                { id: "S602", name: "腿部痠痛", aliases: ["鐵腿", "腿酸"], category: "下肢與循環", summary: "大腿或小腿肌肉痠痛。", red_flags: ["單腳異常腫脹"] },
+                { id: "S603", name: "久站腫脹感", aliases: ["水腫", "腳浮腫"], category: "下肢與循環", summary: "下肢血液回流不良導致的腫脹。", red_flags: ["按壓後凹陷不回彈"] },
+                { id: "S604", name: "腳底疲勞", aliases: ["腳底痛", "足底筋膜"], category: "下肢與循環", summary: "足底筋膜緊繃或疼痛。", red_flags: ["早晨下床劇痛"] },
+                { id: "S605", name: "抽筋後放鬆", aliases: ["小腿抽筋", "抽筋"], category: "下肢與循環", summary: "緩解抽筋後的肌肉緊繃。", red_flags: ["頻繁發作"] },
+
+                // 7️⃣ 女性常見不適
+                { id: "S701", name: "經前不適", aliases: ["PMS", "經前症候群"], category: "女性常見不適", summary: "月經來潮前的情緒或身體不適。", red_flags: ["情緒失控影響生活"] },
+                { id: "S702", name: "經期腹部不舒服", aliases: ["經痛", "肚子悶痛"], category: "女性常見不適", summary: "月經期間的下腹部悶痛。", red_flags: ["非經期異常出血"] },
+                { id: "S703", name: "下腹悶感", aliases: ["子宮寒", "小腹冷"], category: "女性常見不適", summary: "下腹部氣滯血瘀的不適感。", red_flags: ["伴隨發燒或劇痛"] },
+                { id: "S704", name: "身體浮腫感", aliases: ["月經水腫", "臉腫"], category: "女性常見不適", summary: "生理期相關的水份滯留。", red_flags: ["全身性嚴重水腫"] },
+
+                // 8️⃣ 其他常見不適
+                { id: "S801", name: "全身痠痛", aliases: ["好累", "渾身痛"], category: "其他常見不適", summary: "過度勞累或感冒初期的全身不適。", red_flags: ["伴隨高燒"] },
+                { id: "S802", name: "天氣變化不適", aliases: ["風濕", "變天痛"], category: "其他常見不適", summary: "氣壓溫度變化引起的關節不適。", red_flags: ["關節變形"] },
+                { id: "S803", name: "疲勞恢復", aliases: ["提神", "補氣"], category: "其他常見不適", summary: "增強體力與元氣。", red_flags: ["長期慢性疲勞"] },
+                { id: "S804", name: "身體緊繃放鬆", aliases: ["放鬆", "按摩"], category: "其他常見不適", summary: "整體性的肌肉神經放鬆。", red_flags: ["無"] },
+
+                // 9️⃣ 高風險輔助 (僅供舒緩)
+                { 
+                    id: "S901", name: "胸口緊繃不適感", aliases: ["胸悶", "壓力大胸口緊", "緊張"], 
+                    category: "高風險輔助 (僅供舒緩)", risk_level: "high",
+                    summary: "可能與緊張、恐慌或壓力相關的主觀不適感。", 
+                    red_flags: ["劇烈或持續胸痛", "左肩或左手麻痛", "呼吸困難", "突然冒冷汗", "意識不清"] 
+                },
+                { 
+                    id: "S902", name: "強烈緊張呼吸急促", aliases: ["過度換氣", "吸不到氣"], 
+                    category: "高風險輔助 (僅供舒緩)", risk_level: "high",
+                    summary: "情緒激動導致的呼吸淺快與手腳麻木。", 
+                    red_flags: ["無法說話", "嘴唇發紺(變紫)", "意識模糊"] 
+                },
+                { 
+                    id: "S903", name: "壓力性頭部緊繃", aliases: ["頭緊緊的", "像戴頭箍"], 
+                    category: "高風險輔助 (僅供舒緩)", risk_level: "high",
+                    summary: "因壓力過大導致頭皮與頸部肌肉極度緊繃。", 
+                    red_flags: ["臉部歪斜", "單側肢體無力", "言語不清(疑似中風徵兆)"] 
+                }
+            ],
+            acupoints: [
+                { 
+                    id: "P001", name: "合谷", pinyin: "Hegu", meridian: "手陽明大腸經", 
+                    location: "【標準定位】手背，第1、2掌骨之間，當第2掌骨橈側的中點處。",
+                    steps: ["1. 【簡易取穴】將拇指和食指併攏。", "2. 兩指掌骨之間肌肉最高隆起處。", "3. 按壓會有明顯酸脹感即是。"],
+                    massage: { level: "中強", seconds: 10, reps: 20, note: "按壓方向朝食指骨頭側推按。孕婦禁按。" },
+                    contraindication: "孕婦慎用 (強刺激恐引發宮縮)。",
+                    tags: ["止痛大穴", "頭面部總管"]
+                },
+                { 
+                    id: "P002", name: "風池", pinyin: "Fengchi", meridian: "足少陽膽經", 
+                    location: "【標準定位】項後枕骨下，與風府穴相平，胸鎖乳突肌與斜方肌上端之間的凹陷處。",
+                    steps: ["1. 【簡易取穴】雙手拇指貼住耳垂後方。", "2. 往後頸部滑動至後腦勺骨頭下緣。", "3. 感受兩條大筋外側的深凹陷處。"],
+                    massage: { level: "中", seconds: 5, reps: 30, note: "施力方向應往對側眼睛方向按壓。" },
+                    contraindication: "不可用力過猛，避免頸部血管受壓。",
+                    tags: ["祛風解表", "醒腦明目"]
+                },
+                { 
+                    id: "P003", name: "內關", pinyin: "Neiguan", meridian: "手厥陰心包經", 
+                    location: "【標準定位】前臂掌側，腕橫紋上2寸，掌長肌腱與橈側腕屈肌腱之間。",
+                    steps: ["1. 【簡易取穴】手掌朝上，握拳使手腕肌腱浮現。", "2. 從手腕橫紋往手肘方向量三橫指寬（食、中、無名指）。", "3. 在兩條明顯肌腱的中間點。"],
+                    massage: { level: "輕柔", seconds: 10, reps: 15, note: "深呼吸配合按壓，適合心悸時操作。" },
+                    contraindication: "指甲不宜過長，避免刺傷皮膚。",
+                    tags: ["寧心安神", "止嘔和胃"]
+                },
+                { 
+                    id: "P004", name: "足三里", pinyin: "Zusanli", meridian: "足陽明胃經", 
+                    location: "【標準定位】小腿前外側，外膝眼下3寸，脛骨前緣外一橫指處。",
+                    steps: ["1. 【簡易取穴】坐姿屈膝90度。", "2. 手掌虎口圍住膝蓋骨外上緣，四指併攏向下。", "3. 中指指尖到達處，往外開一指幅即是。"],
+                    massage: { level: "強", seconds: 5, reps: 50, note: "保健第一大穴，可天天按。" },
+                    contraindication: "無特殊禁忌，但過飽過餓時避免強刺激。",
+                    tags: ["腸胃總管", "補氣養生"]
+                },
+                { 
+                    id: "P005", name: "太衝", pinyin: "Taichong", meridian: "足厥陰肝經", 
+                    location: "【標準定位】足背，第1、2蹠骨底結合部前方凹陷中。",
+                    steps: ["1. 【簡易取穴】手指沿著大拇趾和第二趾中間溝槽往腳背推。", "2. 推到骨頭交接處推不動的凹陷點。", "3. 按壓會有明顯酸痛感。"],
+                    massage: { level: "中", seconds: 5, reps: 20, note: "由上往下推按，疏肝理氣。" },
+                    contraindication: "皮膚破損或靜脈曲張嚴重處避開。",
+                    tags: ["疏肝解鬱", "降火氣"]
+                },
+                { 
+                    id: "P006", name: "三陰交", pinyin: "Sanyinjiao", meridian: "足太陰脾經", 
+                    location: "【標準定位】小腿內側，內踝尖上3寸，脛骨內側緣後方。",
+                    steps: ["1. 【簡易取穴】將四指併攏，小指下緣貼在內腳踝最高點。", "2. 食指上緣的高度。", "3. 在小腿骨（脛骨）內側後緣的凹陷處。"],
+                    massage: { level: "中", seconds: 10, reps: 20, note: "婦科保養要穴，可改善下肢水腫。" },
+                    contraindication: "孕婦禁按 (恐引發宮縮)。",
+                    tags: ["婦科聖藥", "調補肝脾腎"]
+                },
+                { 
+                    id: "P007", name: "神門", pinyin: "Shenmen", meridian: "手少陰心經", 
+                    location: "【標準定位】腕部腕掌橫紋上，尺側腕屈肌腱橈側凹陷處。",
+                    steps: ["1. 【簡易取穴】手掌掌心朝上。", "2. 順著小指往下摸到手腕橫紋處。", "3. 在骨頭與肌腱之間的凹陷處。"],
+                    massage: { level: "輕", seconds: 10, reps: 20, note: "睡前按壓助眠，力道不宜過重。" },
+                    contraindication: "無。",
+                    tags: ["安神助眠", "緩解焦慮"]
+                }
+            ],
+            mappings: [
+                { symptom_id: "S101", acupoints: [{id: "P001", role: "主穴", desc: "頭面痛總開關"}, {id: "P002", role: "配穴", desc: "疏風解痛"}] },
+                { symptom_id: "S102", acupoints: [{id: "P002", role: "主穴", desc: "改善腦部循環"}, {id: "P005", role: "配穴", desc: "平肝潛陽"}] },
+                { symptom_id: "S103", acupoints: [{id: "P002", role: "主穴", desc: "促進眼部循環"}, {id: "P005", role: "配穴", desc: "清肝明目"}] },
+                { symptom_id: "S104", acupoints: [{id: "P001", role: "主穴", desc: "通鼻竅"}, {id: "P002", role: "配穴", desc: "祛風散寒"}] },
+                { symptom_id: "S105", acupoints: [{id: "P002", role: "主穴", desc: "改善頭面循環"}] },
+                { symptom_id: "S201", acupoints: [{id: "P002", role: "主穴", desc: "放鬆頸後肌肉"}, {id: "P001", role: "配穴", desc: "疏通經絡"}] },
+                { symptom_id: "S202", acupoints: [{id: "P002", role: "主穴", desc: "解痙止痛"}] },
+                { symptom_id: "S203", acupoints: [{id: "P001", role: "主穴", desc: "手臂止痛要穴"}, {id: "P003", role: "配穴", desc: "緩解神經麻木"}] },
+                { symptom_id: "S204", acupoints: [{id: "P003", role: "主穴", desc: "放鬆腕部肌腱"}, {id: "P001", role: "配穴", desc: "止痛"}] },
+                { symptom_id: "S205", acupoints: [{id: "P002", role: "主穴", desc: "舒緩上背張力"}] },
+                { symptom_id: "S301", acupoints: [{id: "P004", role: "主穴", desc: "強壯腰膝"}, {id: "P001", role: "配穴", desc: "止痛"}] },
+                { symptom_id: "S302", acupoints: [{id: "P004", role: "主穴", desc: "補氣活血"}] },
+                { symptom_id: "S303", acupoints: [{id: "P004", role: "主穴", desc: "提升肌耐力"}] },
+                { symptom_id: "S401", acupoints: [{id: "P004", role: "主穴", desc: "消脹氣"}, {id: "P003", role: "配穴", desc: "寬胸理氣"}] },
+                { symptom_id: "S402", acupoints: [{id: "P004", role: "主穴", desc: "促進消化"}, {id: "P003", role: "配穴", desc: "和胃降逆"}] },
+                { symptom_id: "S403", acupoints: [{id: "P003", role: "主穴", desc: "緩解胃痛"}, {id: "P004", role: "配穴", desc: "健脾胃"}] },
+                { symptom_id: "S404", acupoints: [{id: "P004", role: "主穴", desc: "增加腸蠕動"}, {id: "P001", role: "配穴", desc: "推動氣血"}] },
+                { symptom_id: "S405", acupoints: [{id: "P004", role: "主穴", desc: "調理腸胃功能"}] },
+                { symptom_id: "S501", acupoints: [{id: "P007", role: "主穴", desc: "安神助眠"}, {id: "P003", role: "配穴", desc: "寧心"}] },
+                { symptom_id: "S502", acupoints: [{id: "P007", role: "主穴", desc: "養心安神"}, {id: "P006", role: "配穴", desc: "滋陰降火"}] },
+                { symptom_id: "S503", acupoints: [{id: "P005", role: "主穴", desc: "疏肝解鬱"}, {id: "P001", role: "配穴", desc: "開四關放鬆"}] },
+                { symptom_id: "S504", acupoints: [{id: "P003", role: "主穴", desc: "平復心悸"}, {id: "P007", role: "配穴", desc: "鎮靜"}] },
+                { symptom_id: "S505", acupoints: [{id: "P004", role: "主穴", desc: "補氣提神"}, {id: "P002", role: "配穴", desc: "醒腦"}] },
+                { symptom_id: "S601", acupoints: [{id: "P004", role: "主穴", desc: "強筋健骨"}] },
+                { symptom_id: "S602", acupoints: [{id: "P004", role: "主穴", desc: "緩解疲勞"}, {id: "P006", role: "配穴", desc: "促進循環"}] },
+                { symptom_id: "S603", acupoints: [{id: "P006", role: "主穴", desc: "利水消腫"}, {id: "P004", role: "配穴", desc: "運化水濕"}] },
+                { symptom_id: "S604", acupoints: [{id: "P005", role: "配穴", desc: "舒緩足部"}] },
+                { symptom_id: "S605", acupoints: [{id: "P006", role: "主穴", desc: "柔肝緩急"}] },
+                { symptom_id: "S701", acupoints: [{id: "P005", role: "主穴", desc: "調節情緒"}, {id: "P006", role: "配穴", desc: "調經"}] },
+                { symptom_id: "S702", acupoints: [{id: "P006", role: "主穴", desc: "緩解經痛"}, {id: "P001", role: "配穴", desc: "通經止痛(孕婦禁)"}] },
+                { symptom_id: "S703", acupoints: [{id: "P006", role: "主穴", desc: "暖宮活血"}] },
+                { symptom_id: "S704", acupoints: [{id: "P006", role: "主穴", desc: "代謝水分"}, {id: "P004", role: "配穴", desc: "健脾利濕"}] },
+                { symptom_id: "S801", acupoints: [{id: "P001", role: "主穴", desc: "全身止痛"}, {id: "P004", role: "配穴", desc: "補充體力"}] },
+                { symptom_id: "S802", acupoints: [{id: "P002", role: "主穴", desc: "祛風"}, {id: "P004", role: "配穴", desc: "強身"}] },
+                { symptom_id: "S803", acupoints: [{id: "P004", role: "主穴", desc: "補氣之王"}] },
+                { symptom_id: "S804", acupoints: [{id: "P005", role: "主穴", desc: "釋放壓力"}, {id: "P001", role: "配穴", desc: "放鬆肌肉"}] },
+                
+                // 9. 高風險輔助 (僅供舒緩) - NEW Mappings
+                { symptom_id: "S901", acupoints: [{id: "P003", role: "安撫", desc: "僅供放鬆與情緒穩定參考"}, {id: "P007", role: "安撫", desc: "輔助寧心"}] },
+                { symptom_id: "S902", acupoints: [{id: "P003", role: "安撫", desc: "緩和情緒"}, {id: "P001", role: "安撫", desc: "輔助放鬆"}] },
+                { symptom_id: "S903", acupoints: [{id: "P005", role: "安撫", desc: "僅供舒緩緊繃"}, {id: "P002", role: "安撫", desc: "輔助放鬆"}] }
+            ]
+        };
+
+        // --- 2. STATE MANAGEMENT ---
+        const State = {
+            view: 'home',
+            currentData: null,
+            apiKey: sessionStorage.getItem('gemini_api_key') || '',
+            favorites: JSON.parse(localStorage.getItem('tony_acupoint_favs') || '[]'),
+            currentSymptomId: null,
+            history: []
+        };
+
+        // --- 3. CORE FUNCTIONS ---
+
+        function init() {
+            updateApiKeyStatus();
+            const hasAgreed = localStorage.getItem('tony_disclaimer_agreed');
+            if (!hasAgreed) {
+                document.getElementById('disclaimerModal').classList.remove('hidden');
+                document.getElementById('agreeCheck').addEventListener('change', (e) => {
+                    const btn = document.getElementById('startBtn');
+                    if (e.target.checked) {
+                        btn.disabled = false;
+                        btn.classList.remove('bg-gray-300', 'text-white');
+                        btn.classList.add('bg-primary', 'text-white', 'hover:bg-teal-700');
+                    } else {
+                        btn.disabled = true;
+                        btn.classList.add('bg-gray-300');
+                        btn.classList.remove('bg-primary', 'hover:bg-teal-700');
+                    }
+                });
+            }
+            renderHome();
+        }
+
+        function closeDisclaimer() {
+            localStorage.setItem('tony_disclaimer_agreed', 'true');
+            document.getElementById('disclaimerModal').classList.add('hidden');
+        }
+
+        function toggleApiKeyPanel() {
+            document.getElementById('apiKeyPanel').classList.toggle('hidden');
+        }
+
+        function saveApiKey() {
+            const input = document.getElementById('apiKeyInput').value.trim();
+            if (input) {
+                State.apiKey = input;
+                sessionStorage.setItem('gemini_api_key', input);
+                updateApiKeyStatus();
+                toggleApiKeyPanel();
+                alert('API Key 已暫存 (重新整理頁面後保留，關閉瀏覽器即清除)');
+            }
+        }
+
+        function updateApiKeyStatus() {
+            const statusEl = document.getElementById('apiKeyStatus');
+            if (State.apiKey) {
+                statusEl.innerText = "API Key 已啟用";
+                statusEl.classList.add('text-green-400');
+            } else {
+                statusEl.innerText = "未設定 API Key";
+                statusEl.classList.remove('text-green-400');
+            }
+        }
+
+        function navigateTo(view, data = null, isBack = false) {
+            const mainTabs = ['home', 'favorites', 'profile'];
+            if (mainTabs.includes(view)) {
+                State.history = [];
+            } else if (!isBack) {
+                State.history.push({
+                    view: State.view,
+                    data: State.currentData
+                });
+            }
+
+            State.view = view;
+            State.currentData = data;
+            
+            window.scrollTo(0, 0);
+            
+            document.querySelectorAll('nav button').forEach(btn => btn.classList.remove('text-primary'));
+            if(view === 'home' || view === 'results' || view === 'symptom') document.getElementById('nav-home').classList.add('text-primary');
+            if(view === 'favorites') document.getElementById('nav-favorites').classList.add('text-primary');
+            if(view === 'profile') document.getElementById('nav-profile').classList.add('text-primary');
+
+            const app = document.getElementById('app');
+            app.innerHTML = '';
+
+            switch(view) {
+                case 'home': renderHome(); break;
+                case 'symptom': renderSymptom(data); break;
+                case 'results': renderResults(data); break;
+                case 'acupoint': renderAcupoint(data); break;
+                case 'favorites': renderFavorites(); break;
+                case 'profile': renderProfile(); break;
+            }
+        }
+
+        function goBack() {
+            if (State.history.length > 0) {
+                const prevState = State.history.pop();
+                navigateTo(prevState.view, prevState.data, true);
+            } else {
+                navigateTo('home', null, true);
+            }
+        }
+
+        // --- 4. RENDERERS ---
+
+        function renderHome() {
+            const app = document.getElementById('app');
+            const shuffled = [...DB.symptoms].sort(() => 0.5 - Math.random());
+            const randomFeatured = shuffled.slice(0, 3);
+
+            let html = `
+                <div class="mt-4 animate-fade-in fade-in">
+                    <div class="bg-white p-6 rounded-3xl shadow-lg mb-8 text-center relative overflow-hidden">
+                        <div class="absolute top-0 right-0 w-24 h-24 bg-yellow-100 rounded-full -mr-10 -mt-10 opacity-50"></div>
+                        <h2 class="text-2xl font-bold text-secondary mb-2">哪裡不舒服？</h2>
+                        <p class="text-sm text-gray-500 mb-6">輸入症狀，讓系統為您匹配最佳穴位</p>
+                        
+                        <div class="relative">
+                            <input type="text" id="searchInput" placeholder="例如：頭痛、落枕、睡不著..." 
+                                class="w-full bg-gray-50 border border-gray-200 rounded-full py-4 px-6 pl-12 shadow-inner focus:outline-none focus:ring-2 focus:ring-primary focus:bg-white transition">
+                            <i class="fa-solid fa-search absolute left-5 top-1/2 transform -translate-y-1/2 text-gray-400"></i>
+                            <button onclick="handleSearch()" class="absolute right-2 top-2 bg-primary text-white rounded-full w-10 h-10 flex items-center justify-center hover:bg-teal-700 shadow-md">
+                                <i class="fa-solid fa-arrow-right"></i>
+                            </button>
+                        </div>
+                    </div>
+
+                    <h3 class="font-bold text-lg text-secondary mb-4 px-2 border-l-4 border-accent pl-2">常見分類</h3>
+                    <div class="grid grid-cols-2 gap-3 mb-8">
+                        ${CATEGORY_ORDER.map((cat, index) => {
+                            const isHighRisk = cat.includes("高風險");
+                            return `
+                            <div onclick="filterByCategory('${cat}')" class="bg-white p-4 rounded-2xl shadow-sm hover:shadow-md transition cursor-pointer flex items-center justify-between group border border-transparent ${isHighRisk ? 'hover:border-red-500 border-red-100 bg-red-50' : 'hover:border-primary/20'}">
+                                <div class="flex items-center gap-2">
+                                    <span class="text-xs font-bold ${isHighRisk ? 'bg-red-500 text-white' : 'bg-gray-100 text-gray-500'} w-5 h-5 rounded-full flex items-center justify-center">${index + 1}</span>
+                                    <span class="font-medium ${isHighRisk ? 'text-red-700 font-bold' : 'text-gray-700'} group-hover:text-primary text-sm">${cat}</span>
+                                </div>
+                                <i class="fa-solid fa-chevron-right text-gray-300 group-hover:text-primary text-xs"></i>
+                            </div>
+                        `}).join('')}
+                    </div>
+
+                    <h3 class="font-bold text-lg text-secondary mb-4 px-2 border-l-4 border-danger pl-2">推薦症狀（隨機）</h3>
+                     <div class="bg-white rounded-2xl shadow-sm overflow-hidden">
+                        ${randomFeatured.map(s => `
+                            <div onclick="navigateTo('symptom', '${s.id}')" class="p-4 border-b border-gray-100 flex justify-between items-center cursor-pointer hover:bg-gray-50">
+                                <div>
+                                    <div class="font-bold text-gray-800">${s.name}</div>
+                                    <div class="text-xs text-gray-400 truncate w-48">${s.summary}</div>
+                                </div>
+                                <span class="bg-gray-100 text-gray-500 text-xs px-2 py-1 rounded">${s.category.split(' ')[0]}</span>
+                            </div>
+                        `).join('')}
+                    </div>
+                </div>
+            `;
+            app.innerHTML = html;
+            
+            document.getElementById('searchInput').addEventListener('keypress', function (e) {
+                if (e.key === 'Enter') handleSearch();
+            });
+        }
+
+        function renderSymptom(symptomId) {
+            const s = DB.symptoms.find(x => x.id === symptomId);
+            if (!s) return;
+            
+            // Logic Patch: Check for High Risk Level
+            let riskBanner = '';
+            if (s.risk_level === 'high') {
+                riskBanner = `
+                    <div class="bg-red-600 text-white p-4 rounded-xl mb-4 shadow-md animate-pulse">
+                        <div class="flex items-start gap-3">
+                            <i class="fa-solid fa-triangle-exclamation text-2xl mt-1"></i>
+                            <div>
+                                <h3 class="font-bold text-lg">高風險提示</h3>
+                                <p class="text-xs opacity-90 mt-1">此症狀可能涉及緊急醫療狀況。本系統僅提供情緒安撫與輔助，若有劇烈不適請立即就醫。</p>
+                            </div>
+                        </div>
+                    </div>
+                `;
+            }
+
+            const app = document.getElementById('app');
+            app.innerHTML = `
+                <div class="animate-fade-in fade-in">
+                    <button onclick="goBack()" class="mb-4 text-gray-500 hover:text-primary flex items-center gap-1 text-sm">
+                        <i class="fa-solid fa-arrow-left"></i> 返回搜尋
+                    </button>
+                    
+                    ${riskBanner}
+
+                    <div class="bg-white rounded-3xl shadow-lg overflow-hidden mb-6">
+                        <div class="bg-secondary p-6 text-white relative">
+                             <div class="absolute top-0 right-0 w-32 h-32 bg-white/10 rounded-full -mr-10 -mt-10"></div>
+                             <span class="bg-white/20 text-xs px-2 py-1 rounded backdrop-blur-sm">${s.category}</span>
+                             <h2 class="text-3xl font-bold mt-2">${s.name}</h2>
+                             <p class="mt-2 text-gray-300 text-sm opacity-90">${s.summary}</p>
+                        </div>
+                        
+                        <div class="p-6">
+                            <div class="bg-red-50 border border-red-100 rounded-xl p-4 mb-6">
+                                <h4 class="text-danger font-bold text-sm mb-2 flex items-center gap-2">
+                                    <i class="fa-solid fa-circle-exclamation"></i> 注意！紅旗警示
+                                </h4>
+                                <ul class="list-disc list-inside text-xs text-gray-600 space-y-1">
+                                    ${s.red_flags.map(f => `<li>${f}</li>`).join('')}
+                                </ul>
+                            </div>
+
+                            <button onclick="findAcupoints('${s.id}')" class="w-full bg-primary text-white font-bold text-lg py-4 rounded-2xl shadow-lg hover:bg-teal-600 transition flex items-center justify-center gap-2 mb-3">
+                                <i class="fa-solid fa-hand-holding-medical"></i>
+                                查詢對應穴道
+                            </button>
+
+                            <!-- NEW: AI Wellness Button -->
+                            <button onclick="triggerAiAdvice('${s.name}')" class="w-full bg-accent text-secondary font-bold text-sm py-3 rounded-xl shadow-md hover:bg-yellow-500 transition flex items-center justify-center gap-2">
+                                <i class="fa-solid fa-wand-magic-sparkles"></i>
+                                ✨ AI 生活調理建議 (不含穴位)
+                            </button>
+                            
+                            <!-- AI Response Container -->
+                            <div id="aiAdviceContainer" class="mt-4 hidden bg-yellow-50/50 border border-yellow-100 p-4 rounded-xl text-sm text-gray-700 leading-relaxed">
+                                <!-- AI Content will be injected here -->
+                            </div>
+
+                        </div>
+                    </div>
+                </div>
+            `;
+        }
+
+        // --- NEW: AI Advice Logic ---
+        async function triggerAiAdvice(symptomName) {
+            if (!State.apiKey) {
+                alert("請先在頂部輸入 API Key 才能啟用 AI 建議功能！");
+                return;
+            }
+
+            const container = document.getElementById('aiAdviceContainer');
+            container.classList.remove('hidden');
+            container.innerHTML = `
+                <div class="flex items-center gap-2 text-gray-500">
+                    <div class="animate-spin rounded-full h-4 w-4 border-b-2 border-accent"></div>
+                    <span>AI 正在思考生活調理建議...</span>
+                </div>
+            `;
+
+            try {
+                // Extremely safe prompt
+                const prompt = `
+                    Role: Professional Wellness Assistant.
+                    Task: Provide 3 short, practical, and safe lifestyle tips for relieving '${symptomName}'.
+                    Focus: Diet, sleep, posture, mood, or environment.
+                    Constraints: 
+                    1. STRICTLY FORBIDDEN: Do NOT mention any acupuncture points or meridians (to avoid conflict with database).
+                    2. STRICTLY FORBIDDEN: Do NOT prescribe medication or medical diagnosis.
+                    3. Output Format: HTML list (<ul><li>...</li></ul>).
+                    4. Tone: Warm, caring, and professional.
+                    5. Language: Traditional Chinese (Taiwan).
+                    6. Length: Keep it concise (under 150 words total).
+                `;
+
+                const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${State.apiKey}`;
+                
+                const response = await fetch(url, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        contents: [{ parts: [{ text: prompt }] }],
+                        generationConfig: { temperature: 0.3 } // Slightly higher for "advice" but still safe
+                    })
+                });
+
+                const data = await response.json();
+                const text = data.candidates?.[0]?.content?.parts?.[0]?.text;
+
+                if (text) {
+                    container.innerHTML = `
+                        <h4 class="font-bold text-secondary mb-2 flex items-center gap-2">
+                            <i class="fa-solid fa-leaf text-primary"></i> 針對「${symptomName}」的生活建議：
+                        </h4>
+                        <div class="pl-1">${text}</div>
+                        <p class="text-[10px] text-gray-400 mt-2 text-right">由 AI 生成，僅供參考。</p>
+                    `;
+                } else {
+                    container.innerHTML = `<span class="text-red-500">抱歉，AI 暫時無法回應，請稍後再試。</span>`;
+                }
+
+            } catch (e) {
+                console.error(e);
+                container.innerHTML = `<span class="text-red-500">連線錯誤，請檢查網路或 API Key。</span>`;
+            }
+        }
+
+        function renderResults(symptomId) {
+            const s = DB.symptoms.find(x => x.id === symptomId);
+            const map = DB.mappings.find(x => x.symptom_id === symptomId);
+            
+            if (!map) {
+                alert("目前資料庫尚未建立此症狀的對應穴位。");
+                navigateTo('home');
+                return;
+            }
+
+            const app = document.getElementById('app');
+            
+            let listHtml = map.acupoints.map((item, index) => {
+                const pt = DB.acupoints.find(p => p.id === item.id);
+                return `
+                    <div onclick="navigateTo('acupoint', '${pt.id}')" class="bg-white p-5 rounded-2xl shadow-sm mb-4 cursor-pointer hover:shadow-md transition relative border-l-4 ${item.role === '主穴' ? 'border-primary' : (item.role === '安撫' ? 'border-yellow-400' : 'border-gray-300')}">
+                        <div class="flex justify-between items-start">
+                            <div>
+                                <div class="flex items-center gap-2 mb-1">
+                                    <h3 class="text-xl font-bold text-gray-800">${pt.name}</h3>
+                                    <span class="text-xs ${item.role === '主穴' ? 'bg-primary text-white' : (item.role === '安撫' ? 'bg-yellow-100 text-yellow-800' : 'bg-gray-200 text-gray-600')} px-2 py-0.5 rounded-full">${item.role}</span>
+                                </div>
+                                <p class="text-xs text-gray-500 mb-2">${pt.meridian}</p>
+                                <p class="text-sm text-secondary font-medium">💡 ${item.desc}</p>
+                            </div>
+                            <div class="text-gray-300">
+                                <i class="fa-solid fa-chevron-right"></i>
+                            </div>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+
+            app.innerHTML = `
+                <div class="animate-fade-in fade-in">
+                    <div class="flex items-center justify-between mb-4">
+                        <button onclick="goBack()" class="text-gray-500 hover:text-primary flex items-center gap-1 text-sm">
+                            <i class="fa-solid fa-arrow-left"></i> 回症狀詳情
+                        </button>
+                        <h2 class="font-bold text-gray-700">針對「${s.name}」的建議</h2>
+                    </div>
+                    
+                    <div class="pb-20">
+                        ${listHtml}
+                    </div>
+                </div>
+            `;
+        }
+
+        function renderAcupoint(pointId) {
+            const pt = DB.acupoints.find(p => p.id === pointId);
+            const isFav = State.favorites.includes(pointId);
+            
+            // Construct Google Image Search URL
+            const searchUrl = `https://www.google.com/search?tbm=isch&q=${encodeURIComponent(pt.name + ' 穴道 位置')}`;
+
+            const app = document.getElementById('app');
+            app.innerHTML = `
+                <div class="animate-fade-in fade-in pb-20">
+                    <div class="flex justify-between items-center mb-4">
+                         <button onclick="goBack()" class="text-gray-500 hover:text-primary flex items-center gap-1 text-sm">
+                            <i class="fa-solid fa-arrow-left"></i> 返回
+                        </button>
+                        <button onclick="toggleFavorite('${pt.id}')" class="text-2xl ${isFav ? 'text-danger' : 'text-gray-300'} transition hover:scale-110">
+                            <i class="${isFav ? 'fa-solid' : 'fa-regular'} fa-heart"></i>
+                        </button>
+                    </div>
+
+                    <!-- Header Card -->
+                    <div class="bg-white rounded-3xl shadow-lg p-6 mb-4 text-center">
+                        <span class="text-xs font-bold text-primary tracking-widest uppercase mb-1 block">${pt.meridian}</span>
+                        <h1 class="text-4xl font-bold text-secondary mb-1">${pt.name}</h1>
+                        <p class="text-sm text-gray-400 italic font-serif">${pt.pinyin}</p>
+                        
+                        <div class="flex flex-wrap justify-center gap-2 mt-4">
+                            ${pt.tags.map(t => `<span class="bg-gray-100 text-gray-600 text-[10px] px-2 py-1 rounded-full">#${t}</span>`).join('')}
+                        </div>
+                    </div>
+
+                    <!-- Location Locked Field -->
+                    <div class="bg-white rounded-2xl shadow-sm p-5 mb-4 border-l-4 border-accent">
+                        <h3 class="font-bold text-gray-800 mb-2 flex items-center gap-2">
+                            <i class="fa-solid fa-location-dot text-accent"></i> 標準定位
+                        </h3>
+                        <p class="text-sm text-gray-600 leading-relaxed bg-yellow-50/50 p-3 rounded-lg border border-yellow-100 mb-3">
+                            ${pt.location}
+                        </p>
+                        <!-- ADDED: Google Image Search Button -->
+                        <a href="${searchUrl}" target="_blank" class="w-full bg-white border border-gray-200 text-gray-600 font-bold py-2 rounded-xl hover:bg-gray-50 hover:text-primary hover:border-primary transition flex items-center justify-center gap-2 text-sm shadow-sm">
+                            <i class="fa-brands fa-google"></i> 
+                            Google 圖片搜尋「${pt.name}」
+                        </a>
+                    </div>
+
+                     <!-- Steps Locked Field -->
+                    <div class="bg-white rounded-2xl shadow-sm p-5 mb-4">
+                        <h3 class="font-bold text-gray-800 mb-3 flex items-center gap-2">
+                            <i class="fa-solid fa-list-ol text-primary"></i> 快速取穴三步驟
+                        </h3>
+                        <div class="space-y-3">
+                            ${pt.steps.map((step, i) => `
+                                <div class="flex items-start gap-3">
+                                    <span class="bg-primary text-white text-xs font-bold w-5 h-5 rounded-full flex items-center justify-center flex-shrink-0 mt-0.5">${i+1}</span>
+                                    <p class="text-sm text-gray-600">${step.replace(/^\d+\.\s*/, '')}</p>
+                                </div>
+                            `).join('')}
+                        </div>
+                    </div>
+
+                    <!-- Massage SOP -->
+                    <div class="grid grid-cols-2 gap-3 mb-4">
+                        <div class="bg-white p-4 rounded-2xl shadow-sm text-center">
+                            <div class="text-xs text-gray-400 mb-1">力度</div>
+                            <div class="font-bold text-secondary">${pt.massage.level}</div>
+                        </div>
+                        <div class="bg-white p-4 rounded-2xl shadow-sm text-center">
+                             <div class="text-xs text-gray-400 mb-1">時間</div>
+                            <div class="font-bold text-secondary">${pt.massage.seconds}秒 x ${pt.massage.reps}下</div>
+                        </div>
+                    </div>
+                     <div class="bg-white rounded-2xl shadow-sm p-4 mb-4">
+                        <p class="text-xs text-gray-500"><span class="font-bold">按摩技巧：</span>${pt.massage.note}</p>
+                    </div>
+
+                    <!-- Contraindication -->
+                    <div class="bg-red-50 border border-red-100 rounded-2xl p-4">
+                         <h3 class="font-bold text-danger mb-1 text-sm flex items-center gap-2">
+                            <i class="fa-solid fa-ban"></i> 禁忌與注意
+                        </h3>
+                        <p class="text-xs text-gray-600">${pt.contraindication}</p>
+                    </div>
+
+                    <div class="mt-8 text-center text-[10px] text-gray-400">
+                        資料來源：Tony 老師經絡資料庫 (ID: ${pt.id}) <br>
+                        最後更新：2026-02-01
+                    </div>
+                </div>
+            `;
+        }
+
+        function renderProfile() {
+            const app = document.getElementById('app');
+            app.innerHTML = `
+                <div class="animate-fade-in fade-in pb-20">
+                    <div class="bg-white rounded-3xl shadow-lg overflow-hidden mb-6">
+                        <div class="h-32 bg-secondary"></div>
+                        <div class="px-6 relative">
+                            <div class="w-24 h-24 rounded-full border-4 border-white overflow-hidden absolute -top-12 shadow-md">
+                                <img src="https://i.postimg.cc/Gh8Zt7SX/S_56844323.jpg" alt="Tony" class="w-full h-full object-cover">
+                            </div>
+                            <div class="mt-14 mb-6">
+                                <h2 class="text-2xl font-bold text-gray-800">TONY 楊文澤</h2>
+                                <p class="text-primary font-medium text-sm mb-4">資深數位行銷科技顧問 | 生成式 AI 創作者</p>
+                                
+                                <div class="space-y-4 text-sm text-gray-600">
+                                    <div>
+                                        <h3 class="font-bold text-gray-800 mb-1">現職</h3>
+                                        <ul class="list-disc list-inside text-xs space-y-1">
+                                            <li>龍華科大 數位行銷講師</li>
+                                            <li>智策慧 品牌行銷科技顧問</li>
+                                        </ul>
+                                    </div>
+                                    <div>
+                                        <h3 class="font-bold text-gray-800 mb-1">經歷</h3>
+                                        <ul class="list-disc list-inside text-xs space-y-1">
+                                            <li>脈動心聯股份有限公司 創辦人暨執行長</li>
+                                            <li>宏碁集團建碁 AOPEN 全球品牌行銷總監</li>
+                                        </ul>
+                                    </div>
+                                    <div>
+                                        <h3 class="font-bold text-gray-800 mb-1">專家授課</h3>
+                                        <p class="text-xs leading-relaxed">
+                                            CPC 生產力中心、台大 EMBA、政大、2025 新光人壽 AI 工具應用企業內訓講師。
+                                        </p>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="text-center">
+                        <p class="text-xs text-gray-400 mb-1">© 2026 TONY STUDIO. 本教材由 TONY STUDIO 楊文澤顧問設計.</p>
+                        <p class="text-[10px] text-gray-300">All Rights Reserved.</p>
+                    </div>
+                </div>
+            `;
+        }
+
+        function renderFavorites() {
+            const app = document.getElementById('app');
+            if (State.favorites.length === 0) {
+                app.innerHTML = `
+                    <div class="flex flex-col items-center justify-center h-64 text-gray-400 animate-fade-in">
+                        <i class="fa-regular fa-folder-open text-4xl mb-3"></i>
+                        <p>尚未收藏任何穴位</p>
+                        <button onclick="navigateTo('home')" class="mt-4 text-primary text-sm font-bold">去搜尋</button>
+                    </div>
+                `;
+                return;
+            }
+
+            const favPoints = DB.acupoints.filter(p => State.favorites.includes(p.id));
+            
+            let html = `
+                <div class="animate-fade-in fade-in">
+                    <h2 class="text-xl font-bold text-gray-800 mb-4 px-2">我的收藏 (${favPoints.length})</h2>
+                    <div class="space-y-3">
+                        ${favPoints.map(pt => `
+                            <div onclick="navigateTo('acupoint', '${pt.id}')" class="bg-white p-4 rounded-xl shadow-sm flex justify-between items-center cursor-pointer border-l-4 border-accent">
+                                <div>
+                                    <h3 class="font-bold text-gray-800">${pt.name}</h3>
+                                    <p class="text-xs text-gray-500">${pt.meridian}</p>
+                                </div>
+                                <i class="fa-solid fa-chevron-right text-gray-300"></i>
+                            </div>
+                        `).join('')}
+                    </div>
+                </div>
+            `;
+            app.innerHTML = html;
+        }
+
+        // --- 5. LOGIC & HANDLERS ---
+
+        function filterByCategory(cat) {
+            const app = document.getElementById('app');
+            const filtered = DB.symptoms.filter(s => s.category === cat);
+            
+            let html = `
+                <div class="animate-fade-in fade-in">
+                     <button onclick="goBack()" class="mb-4 text-gray-500 hover:text-primary flex items-center gap-1 text-sm">
+                        <i class="fa-solid fa-arrow-left"></i> 返回分類
+                    </button>
+                    <h2 class="text-xl font-bold text-gray-800 mb-4">分類：${cat}</h2>
+                    <div class="space-y-3">
+                        ${filtered.map(s => `
+                            <div onclick="navigateTo('symptom', '${s.id}')" class="bg-white p-4 rounded-xl shadow-sm cursor-pointer hover:bg-gray-50">
+                                <div class="font-bold text-gray-800 mb-1">${s.name}</div>
+                                <div class="text-xs text-gray-500">${s.summary}</div>
+                            </div>
+                        `).join('')}
+                    </div>
+                </div>
+            `;
+            app.innerHTML = html;
+        }
+
+        async function handleSearch() {
+            const query = document.getElementById('searchInput').value.trim();
+            if (!query) return;
+
+            document.getElementById('loadingOverlay').classList.remove('hidden');
+
+            const localResults = DB.symptoms.filter(s => 
+                s.name.includes(query) || 
+                s.aliases.some(a => a.includes(query))
+            );
+
+            if (localResults.length > 0) {
+                document.getElementById('loadingOverlay').classList.add('hidden');
+                if (localResults.length === 1) {
+                    navigateTo('symptom', localResults[0].id);
+                } else {
+                    const app = document.getElementById('app');
+                    app.innerHTML = `
+                         <div class="animate-fade-in fade-in">
+                            <button onclick="goBack()" class="mb-4 text-gray-500">
+                                <i class="fa-solid fa-arrow-left"></i> 重搜
+                            </button>
+                            <h2 class="font-bold mb-4">找到多個相關結果：</h2>
+                            ${localResults.map(s => `
+                                <div onclick="navigateTo('symptom', '${s.id}')" class="bg-white p-4 rounded-xl shadow-sm mb-3 cursor-pointer">
+                                    ${s.name} <span class="text-xs text-gray-400">(${s.category})</span>
+                                </div>
+                            `).join('')}
+                        </div>
+                    `;
+                }
+                return;
+            }
+
+            if (State.apiKey) {
+                try {
+                    const symptomId = await callGeminiClassifier(query);
+                    document.getElementById('loadingOverlay').classList.add('hidden');
+                    
+                    if (symptomId && DB.symptoms.find(s => s.id === symptomId)) {
+                        navigateTo('symptom', symptomId);
+                    } else {
+                        alert(`抱歉，系統找不到與「${query}」對應的症狀。建議嘗試關鍵字：頭痛、失眠、便秘。`);
+                    }
+                } catch (e) {
+                    document.getElementById('loadingOverlay').classList.add('hidden');
+                    console.error(e);
+                    alert("AI 服務連線失敗，請檢查 API Key 或網路。");
+                }
+            } else {
+                document.getElementById('loadingOverlay').classList.add('hidden');
+                alert("查無此關鍵字。請輸入更精確的症狀（如：頭痛），或在上方設定 API Key 以啟用 AI 模糊搜尋。");
+            }
+        }
+
+        async function callGeminiClassifier(userQuery) {
+            const symptomList = DB.symptoms.map(s => `${s.id}:${s.name}(${s.aliases.join(',')})`).join('\n');
+            
+            const prompt = `
+                Role: Expert Medical Intent Classifier.
+                Task: Map the user's query to exactly ONE symptom_id from the provided list.
+                List of Symptoms: ${symptomList}
+                User Query: "${userQuery}"
+                Constraints:
+                1. Only return the ID (e.g., "S001").
+                2. If the query is completely unrelated to the list, return "NULL".
+                3. Do not output any other text.
+                4. Use the Google Search tool to understand unknown terms.
+            `;
+
+            const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${State.apiKey}`;
+            
+            const response = await fetch(url, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    contents: [{ parts: [{ text: prompt }] }],
+                    tools: [{ google_search: {} }],
+                    generationConfig: { temperature: 0 }
+                })
+            });
+
+            const data = await response.json();
+            const text = data.candidates?.[0]?.content?.parts?.[0]?.text?.trim();
+            
+            if (text && text !== "NULL" && text.startsWith("S")) {
+                return text;
+            }
+            return null;
+        }
+
+        function findAcupoints(symptomId) {
+            const mapping = DB.mappings.find(m => m.symptom_id === symptomId);
+            if (mapping) {
+                navigateTo('results', symptomId);
+            } else {
+                alert("資料庫中尚未建立此症狀的穴道關聯。");
+            }
+        }
+
+        function toggleFavorite(pointId) {
+            const index = State.favorites.indexOf(pointId);
+            if (index === -1) {
+                State.favorites.push(pointId);
+            } else {
+                State.favorites.splice(index, 1);
+            }
+            localStorage.setItem('tony_acupoint_favs', JSON.stringify(State.favorites));
+            navigateTo('acupoint', pointId);
+        }
+
+        window.addEventListener('DOMContentLoaded', init);
+
+    </script>
+</body>
+</html>
